@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>しーちゃんの星座占い</title>
+<meta name="claude:search" content="A horoscope web app where a shisa-costumed mascot looks through a telescope, transforms into zodiac costumes and shakes a test tube to reveal blood types. Enter birth month and day and blood type to see today's fortune and a 12-sign ranking on a starry navy background. Japanese and English.">
+<meta name="theme-color" content="#021040">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="星座占い">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#021040;--card:#0d1f5c;--gold:#ffd54a;--pink:#ff7eb6;--txt:#fff;--sub:#c9d3ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 20px);
+ background:radial-gradient(ellipse at top,#1b2f86 0%,#021040 60%) fixed}
+#sky{position:fixed;inset:0;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:12px 14px}
+h1{margin:8px 0 2px;text-align:center;font-size:26px;letter-spacing:1px;color:var(--gold);text-shadow:0 0 12px rgba(255,213,74,.6),0 2px 0 #b07a00}
+.date{text-align:center;color:var(--sub);font-size:15px;margin-bottom:10px}
+.card{background:linear-gradient(160deg,#16307f,#0b1a52);border:2px solid #3d5bd1;border-radius:20px;padding:14px;margin:12px 0;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.label{font-size:16px;font-weight:700;margin:4px 0 8px;color:var(--gold)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wheels{display:flex;gap:10px;align-items:center}
+.wheel{position:relative;width:110px;height:180px;border-radius:16px;background:#fff;border:2px solid #6f86ff;overflow:hidden}
+.wheel .list{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wheel .list::-webkit-scrollbar{display:none}
+.wheel .it{height:36px;line-height:36px;text-align:center;font-size:22px;font-weight:800;color:#8a96c8;scroll-snap-align:center}
+.wheel .it.on{color:#102060;font-size:25px}
+.wheel .pad{height:72px}
+.wheel:before{content:"";position:absolute;left:6px;right:6px;top:72px;height:36px;border-radius:10px;background:rgba(255,213,74,.35);pointer-events:none}
+.wheel:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#fff,rgba(255,255,255,0) 35%,rgba(255,255,255,0) 65%,#fff)}
+#sflash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40;transition:opacity .35s}
+.signname{font-size:20px;font-weight:800;margin-left:4px}
+.btn{border:none;border-radius:14px;font-weight:800;font-size:18px;padding:12px 10px;color:#102060;background:#fff;
+ box-shadow:0 5px 0 #8c9be0;transition:transform .06s,box-shadow .06s,filter .06s;cursor:pointer;font-family:inherit}
+.btn:active,.btn.press{transform:translateY(5px);box-shadow:0 0 0 #8c9be0;filter:brightness(.85)}
+.btn.sel{background:var(--gold);box-shadow:0 5px 0 #b07a00}
+.btn.sel:active{box-shadow:0 0 0 #b07a00}
+.bt{flex:1;font-size:22px}
+.mode{flex:1;font-size:15px;padding:12px 4px;line-height:1.25}
+.go{display:block;width:100%;margin-top:14px;font-size:26px;padding:16px;background:linear-gradient(180deg,#ff9ccc,#ff5ea8);color:#fff;
+ box-shadow:0 6px 0 #b8306e;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.go:active{box-shadow:0 0 0 #b8306e}
+/* stage */
+#stage{display:none;margin:12px 0}
+.bubbleArea{height:62px;display:flex;align-items:flex-end;justify-content:center}
+.bubble{position:relative;background:#fff;color:#102060;font-weight:900;font-size:24px;padding:8px 18px;border-radius:22px;opacity:0;transform:scale(.6);transition:.25s}
+.bubble.on{opacity:1;transform:scale(1)}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-10px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+.frame{position:relative;width:100%;aspect-ratio:480/650;border-radius:22px;overflow:hidden;background:#021040;border:3px solid #ffd54a;box-shadow:0 0 22px rgba(255,213,74,.35)}
+.frame video{width:100%;height:100%;object-fit:cover;display:block}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#scope{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#0a1a5a,#000820)}
+#scope .lens{width:78%;aspect-ratio:1;border-radius:50%;border:10px solid #c9a227;box-shadow:0 0 0 6px #6b5200,0 0 40px rgba(255,213,74,.5) inset;background:radial-gradient(circle,#13286e,#020a30);overflow:hidden}
+#scope svg{width:100%;height:100%}
+#scopeName{margin-top:16px;font-size:26px;font-weight:900;color:var(--gold);text-shadow:0 0 10px rgba(255,213,74,.7)}
+.letters{display:flex;justify-content:center;gap:12px;height:76px;align-items:center;margin-top:8px}
+.letters span{font-size:30px;font-weight:900;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+ background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);opacity:0;transform:translateY(20px);transition:.35s}
+.letters span.up{opacity:1;transform:none}
+.letters span.me{background:var(--pink);border-color:#fff;transform:scale(1.25);box-shadow:0 0 18px var(--pink)}
+#skip{display:block;margin:10px auto 0;font-size:16px;padding:10px 26px}
+/* banner */
+.banner{background:#3a3f4a;border-radius:16px;padding:10px;margin:14px 0;text-align:center;display:block;text-decoration:none}
+.banner img{width:100%;display:block;border-radius:8px}
+.banner .addr{color:#eef;font-size:13px;margin-top:6px}
+/* result */
+#result{display:none}
+.rank{text-align:center;font-weight:900}
+.rank .big{font-size:64px;color:var(--gold);line-height:1;text-shadow:0 0 16px rgba(255,213,74,.6)}
+.rank .sub{font-size:18px;color:var(--sub);margin-top:4px}
+.score{text-align:center;font-size:22px;font-weight:900;margin:8px 0;color:var(--pink)}
+.cat{display:flex;justify-content:space-between;font-size:18px;padding:6px 2px;border-bottom:1px dashed rgba(255,255,255,.2)}
+.cat b{color:var(--gold);letter-spacing:2px}
+.msg{font-size:18px;line-height:1.7;margin:12px 0}
+.lucky{display:flex;gap:8px}
+.lucky div{flex:1;background:rgba(255,255,255,.08);border-radius:12px;padding:8px;text-align:center;font-size:14px;color:var(--sub)}
+.lucky div b{display:block;font-size:17px;color:#fff;margin-top:3px}
+.rk{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:12px;font-size:18px;margin:3px 0;background:rgba(255,255,255,.05)}
+.rk .n{width:40px;text-align:center;font-weight:900;color:var(--gold)}
+.rk.me{background:var(--pink);color:#fff}
+.rk.me .n{color:#fff}
+.rk .sym{font-size:22px;width:28px;text-align:center}
+.tools{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.tools .btn{font-size:18px;padding:14px}
+.ver{text-align:center;color:#8f9bd6;font-size:13px;margin-top:14px}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:50;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 12px 30px}
+.modal.on{display:flex}
+.mbox{background:#fff;color:#102060;border-radius:18px;padding:14px;max-width:520px;width:100%}
+.mbox img{width:100%;display:block;border-radius:10px}
+.mbox p{font-size:17px;font-weight:700;margin:10px 0;line-height:1.5}
+.mclose{display:block;width:100%;margin-top:10px;background:#102060;color:#fff;box-shadow:0 5px 0 #000}
+.mclose:active{box-shadow:none}
+.notice{color:#ff2d2d;font-weight:900;font-size:18px;line-height:1.6;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas><div id="sflash"></div>
+<div class="wrap" id="app">
+  <h1 id="tTitle">しーちゃんの星座占い</h1>
+  <div class="date" id="today"></div>
+
+  <div class="card" id="setup">
+    <div class="label" id="tBirth">誕生日（月と日だけ）</div>
+    <div class="row">
+      <div class="wheels"><div class="wheel" id="wMon"><div class="list"></div></div><div class="wheel" id="wDay"><div class="list"></div></div></div>
+      <span class="signname" id="signLabel"></span>
+    </div>
+    <div class="label" id="tBlood" style="margin-top:14px">血液型</div>
+    <div class="row" id="bloodRow"></div>
+    <div class="label" id="tMode" style="margin-top:14px">占い方</div>
+    <div class="row" id="modeRow"></div>
+    <button class="btn go" id="goBtn">占う！</button>
+  </div>
+
+  <div id="stage">
+    <div class="bubbleArea"><div class="bubble" id="bubble"></div></div>
+    <div class="frame" id="frame">
+      <video id="vid" muted playsinline webkit-playsinline preload="auto"></video>
+      <div id="scope"><div class="lens"><svg id="cons" viewBox="0 0 100 100"></svg></div><div id="scopeName"></div></div>
+      <div id="flash"></div>
+    </div>
+    <div class="letters" id="letters"></div>
+    <button class="btn" id="skip">スキップ ▶▶</button>
+  </div>
+
+  <a class="banner" id="banner" href="https://www.instagram.com/mirateria.project/" target="_blank" rel="noopener">
+    <img src="logo.jpg" alt="MIRATERIA">
+    <div class="addr">沖縄県島尻郡八重瀬町長毛379-3</div>
+  </a>
+
+  <div id="result">
+    <div class="card" id="myCard"></div>
+    <div class="card" id="rankCard"></div>
+  </div>
+
+  <div class="card" id="todayRank"></div>
+
+  <div class="tools">
+    <button class="btn" id="saveBtn">📷 画面全体を画像で保存</button>
+    <button class="btn" id="zipBtn" style="display:none;background:#ffd54a;box-shadow:0 5px 0 #b07a00">📦 GitHub用ZIPをダウンロード</button>
+    <button class="btn" id="homeBtn">📱 ホーム画面に追加する方法</button>
+    <a class="btn" id="instaBtn" href="https://www.instagram.com/mirateria.project/" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:block">📸 Instagram</a>
+  </div>
+  <div class="ver" id="ver"></div>
+</div>
+
+<div class="modal" id="mHome"><div class="mbox">
+  <img src="home-guide.jpg" alt="">
+  <p id="tAndroid">Androidの人は、Chromeで開いてね。</p>
+  <button class="btn mclose" data-close>とじる</button>
+</div></div>
+<div class="modal" id="mShot"><div class="mbox">
+  <p id="tShot">画像を長押しして保存してね。</p>
+  <img id="shotImg" alt="">
+  <button class="btn mclose" id="shareBtn" style="background:#ff5ea8;box-shadow:0 5px 0 #b8306e">共有・保存</button>
+  <button class="btn mclose" data-close>とじる</button>
+</div></div>
+<div class="modal" id="mFirst"><div class="mbox">
+  <p class="notice" id="tNotice">このアプリは個人情報を集めません。<br>誕生日と血液型は、このスマホの中だけに保存されます。</p>
+  <button class="btn mclose" data-close>OK</button>
+</div></div>
+
+<script>
+const VERSION='1.1.1';
+const LANG=(navigator.language||'ja').toLowerCase().startsWith('ja')?'ja':'en';
+const L=(ja,en)=>LANG==='ja'?ja:en;
+
+/* ---------- data ---------- */
+const SIGNS=[
+ {ja:'おひつじ座',en:'Aries',s:'♈',from:[3,21]},
+ {ja:'おうし座',en:'Taurus',s:'♉',from:[4,20]},
+ {ja:'ふたご座',en:'Gemini',s:'♊',from:[5,21]},
+ {ja:'かに座',en:'Cancer',s:'♋',from:[6,22]},
+ {ja:'しし座',en:'Leo',s:'♌',from:[7,23]},
+ {ja:'おとめ座',en:'Virgo',s:'♍',from:[8,23]},
+ {ja:'てんびん座',en:'Libra',s:'♎',from:[9,23]},
+ {ja:'さそり座',en:'Scorpio',s:'♏',from:[10,24]},
+ {ja:'いて座',en:'Sagittarius',s:'♐',from:[11,23]},
+ {ja:'やぎ座',en:'Capricorn',s:'♑',from:[12,22]},
+ {ja:'みずがめ座',en:'Aquarius',s:'♒',from:[1,20]},
+ {ja:'うお座',en:'Pisces',s:'♓',from:[2,19]}];
+const CONS=[
+ {p:[[18,62],[42,46],[64,40],[80,48]],e:[[0,1],[1,2],[2,3]]},
+ {p:[[12,22],[34,40],[48,52],[60,46],[88,24],[46,72],[30,84]],e:[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6]]},
+ {p:[[30,15],[26,40],[22,65],[18,88],[62,12],[60,38],[58,62],[62,88]],e:[[0,1],[1,2],[2,3],[4,5],[5,6],[6,7],[1,5]]},
+ {p:[[50,18],[50,48],[26,74],[74,80]],e:[[0,1],[1,2],[1,3]]},
+ {p:[[72,20],[58,14],[48,26],[55,40],[72,44],[44,62],[18,72],[28,52]],e:[[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[6,7],[7,5]]},
+ {p:[[12,30],[30,40],[48,45],[64,35],[82,26],[50,66],[38,86],[72,80]],e:[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[5,7]]},
+ {p:[[50,14],[24,42],[76,42],[18,74],[82,70]],e:[[0,1],[0,2],[1,2],[1,3],[2,4]]},
+ {p:[[86,14],[78,28],[68,36],[56,42],[48,54],[42,68],[40,82],[50,92],[64,90],[72,80]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]]},
+ {p:[[18,62],[34,48],[50,52],[48,72],[30,76],[62,40],[72,28],[82,54],[66,64]],e:[[0,1],[1,2],[2,3],[3,4],[4,0],[2,5],[5,6],[5,7],[7,8],[8,2]]},
+ {p:[[14,24],[30,50],[54,76],[80,62],[88,30],[50,40]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]},
+ {p:[[10,30],[28,38],[44,28],[60,44],[50,60],[68,70],[84,62],[74,86]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7]]},
+ {p:[[10,20],[20,40],[32,62],[46,86],[62,72],[76,60],[86,52],[80,40],[92,36]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,6]]}];
+const BLOODS=['A','B','O','AB'];
+
+const MSG={
+ top:[
+  ['キラキラの1日！やりたかったことに思い切ってチャレンジしてみよう。','A sparkling day! Go for the thing you have wanted to try.'],
+  ['うれしい知らせが舞いこみそう。人の多い所に出かけると運がアップ！','Good news may come your way. Going where people gather boosts your luck!'],
+  ['あなたの笑顔がまわりを明るくする日。ほめ言葉も素直に受け取ってね。','Your smile lights up everyone today. Accept compliments with a smile.'],
+  ['直感がさえわたる日。ピンときたら迷わず行動して大丈夫！','Your intuition is sharp today. If it feels right, go for it!'],
+  ['思いがけないごほうびがありそう。がんばってきた自分を信じて！','An unexpected reward may come. Believe in all your hard work!'],
+  ['新しい出会いに恵まれる日。あいさつ一つで運が開けるよ。','A day of new encounters. One friendly hello can open up your luck.'],
+  ['何をやってもスイスイ進む日。苦手なことも今日なら片付くかも！','Everything flows smoothly today. Even tough tasks may get done!'],
+  ['ツキがあなたの味方！小さな幸せをたくさん見つけられそう。','Luck is on your side! You will find lots of little joys.']],
+ mid:[
+  ['のんびりペースが吉。あせらず一歩ずつ進めばうまくいくよ。','Take it easy today. Step by step, things will go well.'],
+  ['まわりの人の話をよく聞くと、いいヒントが見つかりそう。','Listen closely to others and you may find a great hint.'],
+  ['ふだん通りが一番の日。おいしいものを食べてパワーチャージ！','Keeping your usual pace is best. Recharge with something tasty!'],
+  ['ちょっとした親切が、あとで大きく返ってきそう。','A small kindness today will come back to you in a big way.'],
+  ['身のまわりの片付けで運気アップ。スッキリすると気分もよくなるよ。','Tidying up raises your luck. A clean space brings a clear mind.'],
+  ['ひらめきはメモしておこう。あとで役に立つ日が来るよ。','Write down your ideas. They will be useful later.'],
+  ['ゆっくり話せる時間を大切に。家族や仲間との会話に幸運あり。','Cherish relaxed talks. Luck lies in chats with family and friends.'],
+  ['外の空気を吸うと気分が晴れるよ。空を見上げてみてね。','Fresh air will lift your mood. Try looking up at the sky.']],
+ low:[
+  ['今日は充電の日。ゆっくり休めば、明日は大きくジャンプできるよ！','A day to recharge. Rest well and you will leap high tomorrow!'],
+  ['下の順位は、のびしろの証拠。ここから上がるだけ！自信を持ってね。','A low rank just means room to grow. Only up from here!'],
+  ['あわてず深呼吸。ていねいにやれば、ちゃんとうまくいくよ。','Take a deep breath. Doing things carefully will work out.'],
+  ['無理はせず、好きなことで気分転換しよう。笑えば運も戻ってくる！','Don’t push too hard. Do something you love — laughter brings luck back!'],
+  ['忘れ物チェックをしっかりと。それだけで今日は安心な1日に。','Double-check your belongings. That alone makes today safe and sound.'],
+  ['人に頼ってもいい日。「ありがとう」が運を呼びこむよ。','It’s okay to ask for help today. A “thank you” invites good luck.'],
+  ['静かな時間が幸運のカギ。温かい飲み物でほっとひと息。','Quiet time is your key to luck. Relax with a warm drink.'],
+  ['めったに出ない順位を引いたあなたは、ある意味強運！胸を張ってね。','Drawing a rare rank means you are lucky in a way! Hold your head high.']]};
+const BMSG={
+ A:[['ていねいさが光る日。細かい気配りがほめられそう。','Your carefulness shines. Your attention to detail will be praised.'],['計画を立てると、思った以上にうまく進むよ。','Make a plan and things go better than expected.']],
+ B:[['思いついたらすぐ行動！自由な発想が大当たり。','Act on ideas right away! Your free thinking hits the mark.'],['好きなことに夢中になると、運もついてくるよ。','Get absorbed in what you love and luck will follow.']],
+ O:[['リーダー役がぴったりの日。みんなを引っぱってみて。','A perfect day to lead. Try guiding everyone along.'],['大らかな気持ちが幸運を呼ぶよ。小さなことは気にしないで。','An easygoing heart brings luck. Don’t sweat the small stuff.']],
+ AB:[['ひらめきが冴える日。人とちがう視点が役に立つよ。','Your ideas are sharp. A unique viewpoint will help.'],['バランス感覚がばつぐん。まわりの調整役で大活躍！','Great sense of balance. You’ll shine as the go-between!']]};
+const COLORS=[['ハイビスカスの赤','Hibiscus red'],['海のエメラルド','Ocean emerald'],['サンセットオレンジ','Sunset orange'],['空色','Sky blue'],['シーサーの黄色','Shisa yellow'],['さくら色','Cherry pink'],['若草色','Fresh green'],['ラベンダー','Lavender'],['金色','Gold'],['白','White'],['紺色','Navy'],['紅型の朱色','Bingata vermilion']];
+const ITEMS=[['ちんすこう','Chinsuko cookie'],['さんぴん茶','Jasmine tea'],['シーサーの置物','Shisa figure'],['星の砂','Star sand'],['ハンカチ','Handkerchief'],['手帳','Notebook'],['ボールペン','Ballpoint pen'],['かりゆしウェア','Kariyushi shirt'],['キーホルダー','Keychain'],['黒糖','Brown sugar candy'],['サーターアンダギー','Sata andagi donut'],['ミニタオル','Small towel'],['貝がら','Seashell'],['帽子','Hat']];
+const ADV=[['「ありがとう」を3回言おう','Say “thank you” three times'],['朝ごはんをしっかり食べよう','Eat a good breakfast'],['10分早く行動しよう','Do things 10 minutes early'],['好きな音楽を聴こう','Listen to your favorite music'],['深呼吸を3回しよう','Take three deep breaths'],['だれかをほめてみよう','Give someone a compliment'],['ゆっくりお風呂に入ろう','Take a relaxing bath'],['空を見上げてみよう','Look up at the sky'],['水をこまめに飲もう','Drink water often'],['笑顔であいさつしよう','Greet people with a smile']];
+
+/* ---------- random by date ---------- */
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=hash(seed);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(n,seed){const r=rng(seed),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const now=new Date();const DKEY=`${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+const signOrder=shuffle(12,'sign'+DKEY);        // index = rank-1
+const bloodOrder=shuffle(4,'blood'+DKEY);
+const signRank=i=>signOrder.indexOf(i)+1, bloodRank=i=>bloodOrder.indexOf(i)+1;
+const pick=(arr,seed)=>arr[Math.floor(rng(seed)()*arr.length)];
+function stars(seed){return 2+Math.floor(rng(seed)()*4)}
+const S=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+
+function signOf(m,d){for(let i=0;i<12;i++){const a=SIGNS[i].from,b=SIGNS[(i+1)%12].from;
+  const x=m*100+d,s=a[0]*100+a[1],e=b[0]*100+b[1];if(s<e?(x>=s&&x<e):(x>=s||x<e))return i}return 0}
+
+/* ---------- state (auto save) ---------- */
+let st={m:4,d:1,b:0,mode:0};
+try{Object.assign(st,JSON.parse(localStorage.getItem('seiza_state')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('seiza_state',JSON.stringify(st))}catch(e){}}
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
+/* ---------- sound (buttons only) ---------- */
+let AC;function beep(f=1300,t=.07,v=.12){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();
+ o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+t)}catch(e){}}
+function unlockAC(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+document.addEventListener('touchstart',unlockAC,{passive:true});document.addEventListener('pointerdown',unlockAC);
+function tick(){try{if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.setValueAtTime(2400,t);o.frequency.exponentialRampToValueAtTime(900,t+.02);
+ g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0008,t+.03);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.035)}catch(e){}if(navigator.vibrate)navigator.vibrate(4)}
+function piko(n){beep(1400+n*90,.09,.11);setTimeout(()=>beep(2100+n*90,.07,.08),60)}
+function shakin(){try{if(!AC)return;const t=AC.currentTime;
+ const o=AC.createOscillator(),g=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(3200,t+.18);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.25);
+ const len=AC.sampleRate*.25,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+ const ns=AC.createBufferSource(),hp=AC.createBiquadFilter(),ng=AC.createGain();hp.type='highpass';hp.frequency.value=5000;ns.buffer=buf;ng.gain.value=.12;ns.connect(hp).connect(ng).connect(AC.destination);ns.start(t+.12);
+ [2093,3136,4186].forEach((f,i)=>{const b=AC.createOscillator(),bg=AC.createGain();b.frequency.value=f;bg.gain.setValueAtTime(.0001,t+.15);bg.gain.exponentialRampToValueAtTime(.09/(i+1),t+.17);bg.gain.exponentialRampToValueAtTime(.0005,t+1.1);b.connect(bg).connect(AC.destination);b.start(t+.15);b.stop(t+1.2)})}catch(e){}}
+function chime(){[880,1175,1568].forEach((f,i)=>setTimeout(()=>beep(f,.25,.1),i*110))}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('.btn');if(b){beep();b.classList.add('press');setTimeout(()=>b.classList.remove('press'),150)}});
+
+/* ---------- texts ---------- */
+const $=id=>document.getElementById(id);
+function applyLang(){
+ document.documentElement.lang=LANG;
+ const T={tTitle:['しーちゃんの星座占い','Shi-chan’s Horoscope'],tBirth:['誕生日（月と日だけ）','Birthday (month and day)'],
+  tBlood:['血液型','Blood type'],tMode:['占い方','Fortune type'],goBtn:['占う！','Tell my fortune!'],skip:['スキップ ▶▶','Skip ▶▶'],
+  saveBtn:['📷 画面全体を画像で保存','📷 Save whole screen as image'],homeBtn:['📱 ホーム画面に追加する方法','📱 How to add to Home Screen'],
+  tAndroid:['Androidの人は、Chromeで開いてね。','Android users: please open this in Chrome.'],tShot:['画像を長押しして保存してね。','Press and hold the image to save it.'],
+  shareBtn:['共有・保存','Share / Save'],tNotice:['このアプリは個人情報を集めません。<br>誕生日と血液型は、このスマホの中だけに保存されます。','This app does not collect personal data.<br>Your birthday and blood type stay only on this phone.']};
+ for(const k in T){const el=$(k);if(el)el.innerHTML=L(...T[k])}
+ document.querySelectorAll('[data-close]').forEach(b=>{if(b.textContent!=='OK')b.textContent=L('とじる','Close')});
+ document.title=L('しーちゃんの星座占い','Shi-chan’s Horoscope');
+ $('today').textContent=L(`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日の運勢`,`Fortune for ${now.toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'})}`);
+ $('ver').textContent='Version '+VERSION;
+}
+
+/* ---------- setup UI ---------- */
+function daysIn(m){return [31,29,31,30,31,30,31,31,30,31,30,31][m-1]}
+const MON_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function wheel(el,labels,val,onSet){
+ const list=el.querySelector('.list'),H=36;
+ list.innerHTML='<div class="pad"></div>'+labels.map((t,i)=>`<div class="it" data-i="${i}">${t}</div>`).join('')+'<div class="pad"></div>';
+ const items=[...list.querySelectorAll('.it')];let cur=val,tm;
+ const mark=i=>items.forEach((x,k)=>x.classList.toggle('on',k===i));
+ list.scrollTop=val*H;mark(val);
+ list.onscroll=()=>{const i=Math.max(0,Math.min(items.length-1,Math.round(list.scrollTop/H)));
+  if(i!==cur){cur=i;mark(i);tick()}
+  clearTimeout(tm);tm=setTimeout(()=>onSet(cur),130)};
+ list.onclick=e=>{const it=e.target.closest('.it');if(it)list.scrollTo({top:+it.dataset.i*H,behavior:'smooth'})};
+ return{set:i=>{cur=i;list.scrollTop=i*H;mark(i)}};
+}
+function buildSetup(){
+ const fillDays=()=>{const n=daysIn(st.m);if(st.d>n)st.d=n;
+  wheel($('wDay'),[...Array(n)].map((_,i)=>L((i+1)+'日',String(i+1))),st.d-1,i=>{st.d=i+1;upd();save()})};
+ wheel($('wMon'),[...Array(12)].map((_,i)=>L((i+1)+'月',MON_EN[i])),st.m-1,i=>{if(st.m!==i+1){st.m=i+1;fillDays();upd();save()}});
+ fillDays();
+ $('bloodRow').innerHTML=BLOODS.map((b,i)=>`<button class="btn bt" data-b="${i}">${b}</button>`).join('');
+ const modes=[L('星座×血液型','Sign × Blood'),L('星座だけ','Sign only'),L('血液型だけ','Blood only')];
+ $('modeRow').innerHTML=modes.map((t,i)=>`<button class="btn mode" data-m="${i}">${t}</button>`).join('');
+ $('bloodRow').onclick=e=>{const b=e.target.closest('[data-b]');if(b){st.b=+b.dataset.b;upd();save()}};
+ $('modeRow').onclick=e=>{const b=e.target.closest('[data-m]');if(b){st.mode=+b.dataset.m;upd();save()}};
+ upd();
+}
+function upd(){
+ const si=signOf(st.m,st.d);$('signLabel').textContent='→ '+SIGNS[si].s+' '+L(SIGNS[si].ja,SIGNS[si].en);
+ document.querySelectorAll('[data-b]').forEach(b=>b.classList.toggle('sel',+b.dataset.b===st.b));
+ document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('sel',+b.dataset.m===st.mode));
+}
+
+/* ---------- videos (blob preload for offline & iOS) ---------- */
+const VIDS=['scope','smoke','tube','jaan',...[...Array(12)].map((_,i)=>'s'+String(i+1).padStart(2,'0'))];
+const blobs={};
+function loadVid(n){if(blobs[n])return blobs[n];blobs[n]=fetch('v_'+n+'.mp4').then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(()=>'v_'+n+'.mp4');return blobs[n]}
+VIDS.forEach(loadVid);
+
+let skipping=false,running=false;
+const vid=$('vid');
+const wait=ms=>new Promise(r=>{const t=setTimeout(r,ms);skipWaiters.push(()=>{clearTimeout(t);r()})});
+let skipWaiters=[];
+async function play(n,at,text){
+ if(skipping)return;
+ vid.src=await loadVid(n);vid.currentTime=0;
+ vid.ontimeupdate=at!=null?()=>{if(vid.duration&&vid.currentTime>=vid.duration*at){bubble(text);vid.ontimeupdate=null}}:null;
+ await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;vid.onended=null;res()}};
+  vid.onended=fin;skipWaiters.push(fin);setTimeout(fin,12000);
+  const p=vid.play();if(p&&p.catch)p.catch(()=>setTimeout(fin,1500))});
+}
+function bubble(t){const b=$('bubble');if(!t){b.classList.remove('on');return}b.textContent=t;b.classList.add('on')}
+async function flash(){$('flash').style.opacity=1;await wait(300);$('flash').style.opacity=0}
+
+async function showScope(si){
+ if(skipping)return;
+ const sc=$('scope'),svg=$('cons'),c=CONS[si];
+ let bg='';for(let k=0;k<30;k++){const r=rng('bg'+k);bg+=`<circle cx="${r()*100}" cy="${r()*100}" r="${.3+r()*.5}" fill="#fff" opacity=".5"/>`}
+ svg.innerHTML=bg+'<g id="cg"></g>';const g=svg.querySelector('#cg');
+ const xs=c.p.map(p=>p[0]),ys=c.p.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const fit=Math.min(62/(x1-x0||1),62/(y1-y0||1)),cx=(x0+x1)/2,cy=(y0+y1)/2;  // 62 = fits inside round lens
+ const T=k=>`translate(50 50) scale(${k}) translate(${-cx} ${-cy})`;
+ let sc0=Math.min(fit,0.7);g.setAttribute('transform',T(sc0));
+ $('scopeName').textContent='';sc.style.display='flex';
+ const sw=1.4/sc0,rr=2.8/sc0;
+ for(let k=0;k<c.p.length&&!skipping;k++){const [x,y]=c.p[k];
+  g.insertAdjacentHTML('beforeend',`<circle cx="${x}" cy="${y}" r="${rr}" fill="#fff" style="filter:drop-shadow(0 0 2px #fff)"/>`);piko(k);await wait(170)}
+ for(let k=0;k<c.e.length&&!skipping;k++){const [a,b]=c.e[k],p=c.p[a],q=c.p[b];
+  g.insertAdjacentHTML('afterbegin',`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#9fd0ff" stroke-width="${sw}" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="transition:stroke-dashoffset .18s linear"/>`);
+  const ln=g.firstElementChild;requestAnimationFrame(()=>requestAnimationFrame(()=>ln.style.strokeDashoffset=0));
+  await wait(200);piko(k+3)}
+ if(skipping){sc.style.display='none';return}
+ // complete: shakin + zoom to fill lens + screen flash
+ shakin();g.querySelectorAll('line').forEach(l=>l.setAttribute('stroke','#ffe27a'));
+ const t0=performance.now(),D=450;
+ await new Promise(res=>{(function f(t){const u=Math.min(1,(t-t0)/D),e=1-Math.pow(1-u,3);g.setAttribute('transform',T(sc0+(fit-sc0)*e));u<1?requestAnimationFrame(f):res()})(t0)});
+ const sf=$('sflash');sf.style.transition='none';sf.style.opacity=.9;requestAnimationFrame(()=>{sf.style.transition='opacity .6s';sf.style.opacity=0});
+ $('scopeName').textContent=SIGNS[si].s+' '+L(SIGNS[si].ja,SIGNS[si].en);
+ await wait(1600);sc.style.display='none';
+}
+async function showLetters(bi){
+ const box=$('letters');box.innerHTML=BLOODS.map(b=>`<span>${b}</span>`).join('');
+ const sp=[...box.children];
+ for(let i=0;i<4;i++){if(skipping)break;sp[i].classList.add('up');beep(900+i*200,.08,.08);await wait(260)}
+ if(!skipping){await wait(300);sp[bi].classList.add('me');chime();await wait(1300)}
+}
+
+async function start(){
+ if(running)return;running=true;skipping=false;skipWaiters=[];
+ const si=signOf(st.m,st.d),bi=st.b,mode=st.mode;
+ $('result').style.display='none';$('stage').style.display='block';$('letters').innerHTML='';
+ $('stage').scrollIntoView({behavior:'smooth',block:'start'});
+ const nm=L(SIGNS[si].ja,SIGNS[si].en);
+ if(mode!==2){
+  bubble('');await play('scope',0.58,L('見えた！','I see it!'));await showScope(si);
+  bubble(L('ドロン！','Poof!'));await play('smoke');await flash();
+  bubble(L(nm+'に変身！','Now I’m '+nm+'!'));await play('s'+String(si+1).padStart(2,'0'));
+ }
+ if(mode!==1){
+  bubble(L('えいっ！','Shake shake!'));await play('tube');await showLetters(bi);
+ }
+ bubble(L('じゃーん！','Ta-da!'));await play('jaan');
+ bubble('');$('stage').style.display='none';vid.pause();
+ showResult(si,bi,mode);running=false;skipping=false;
+}
+$('skip').onclick=()=>{skipping=true;skipWaiters.forEach(f=>f());skipWaiters=[];$('scope').style.display='none'};
+$('goBtn').onclick=()=>{save();start()};
+
+/* ---------- result ---------- */
+let lastShot=null;
+function fortune(si,bi,mode){
+ const sr=signRank(si),br=bloodRank(bi);
+ const rank=mode===2?br:sr;
+ const tier=mode===2?(br===1?'top':br===4?'low':'mid'):(sr<=3?'top':sr>=10?'low':'mid');
+ const key=(mode===2?'b'+bi:'s'+si+(mode===0?'b'+bi:''))+DKEY;
+ const f={rank,tier,sr,br,
+  msg:pick(MSG[tier],key+'m'),bmsg:pick(BMSG[BLOODS[bi]],key+'bm'),
+  love:stars(key+'l'),work:stars(key+'w'),money:stars(key+'$'),
+  color:pick(COLORS,key+'c'),item:pick(ITEMS,key+'i'),adv:pick(ADV,key+'a')};
+ f.score=Math.round(50+(12-sr)/11*35+(4-br)/3*15);
+ return f;
+}
+function showResult(si,bi,mode){
+ const f=fortune(si,bi,mode),sg=SIGNS[si],B=BLOODS[bi];
+ const title=mode===0?`${sg.s} ${L(sg.ja,sg.en)} × ${B}${L('型','')}`:mode===1?`${sg.s} ${L(sg.ja,sg.en)}`:`${B}${L('型',' type')}`;
+ let h=`<div class="rank"><div style="font-size:22px">${title}</div>`;
+ if(mode===0){h+=`<div class="sub">${L('星座','Sign')} ${f.sr}${L('位','th')} ／ ${L('血液型','Blood')} ${f.br}${L('位','th')}</div></div><div class="score">${L('総合','Total')} ${f.score}${L('点',' pts')}</div>`}
+ else{h+=`<div class="big">${f.rank}${L('位','')}</div><div class="sub">${mode===2?L('4つの血液型の中で','out of 4 blood types'):L('12星座の中で','out of 12 signs')}</div></div>`}
+ h+=`<div class="cat"><span>${L('恋愛運','Love')}</span><b>${S(f.love)}</b></div><div class="cat"><span>${L('仕事運','Work')}</span><b>${S(f.work)}</b></div><div class="cat"><span>${L('金運','Money')}</span><b>${S(f.money)}</b></div>`;
+ h+=`<div class="msg">${L(...f.msg)}${mode!==1?'<br>'+L(...f.bmsg):''}</div>`;
+ h+=`<div class="lucky"><div>${L('ラッキーカラー','Lucky color')}<b>${L(...f.color)}</b></div><div>${L('ラッキーアイテム','Lucky item')}<b>${L(...f.item)}</b></div></div>`;
+ h+=`<div class="msg" style="font-size:16px;color:var(--sub);margin-bottom:0">💡 ${L(...f.adv)}</div>`;
+ h+=`<button class="btn" id="again" style="width:100%;margin-top:12px">${L('もう一度見る','Watch again')}</button>`;
+ $('myCard').innerHTML=h;
+ $('rankCard').innerHTML=mode===2?bloodList(bi):'';$('rankCard').style.display=mode===2?'block':'none';
+ $('result').style.display='block';$('again').onclick=start;
+ renderToday(mode!==2?si:-1);
+ lastShot={si,bi,mode,f,title};
+ $('banner').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function bloodList(bi){return `<div class="label">${L('今日の血液型ランキング','Today’s blood type ranking')}</div>`+bloodOrder.map((b,i)=>`<div class="rk ${b===bi?'me':''}"><span class="n">${i+1}${L('位','')}</span><span>${BLOODS[b]}${L('型',' type')}</span></div>`).join('')}
+function renderToday(me){
+ $('todayRank').innerHTML=`<div class="label">${L('今日の12星座ランキング','Today’s 12-sign ranking')}</div>`+
+  signOrder.map((s,i)=>`<div class="rk ${s===me?'me':''}"><span class="n">${i+1}${L('位','')}</span><span class="sym">${SIGNS[s].s}</span><span>${L(SIGNS[s].ja,SIGNS[s].en)}</span></div>`).join('');
+}
+
+/* ---------- full image save ---------- */
+function wrapText(ctx,t,maxW){const out=[];let line='';for(const ch of t){if(ctx.measureText(line+ch).width>maxW&&line){out.push(line);line=ch}else line+=ch}if(line)out.push(line);return out}
+function makeShot(){
+ const W=720,P=40,cv=document.createElement('canvas'),c=cv.getContext('2d');
+ const font=(s,w=700)=>`${w} ${s}px -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif`;
+ const lines=[];const add=(t,s,col,w,gap=10)=>lines.push({t,s,col,w,gap});
+ add(L('しーちゃんの星座占い','Shi-chan’s Horoscope'),40,'#ffd54a',900,6);add($('today').textContent,24,'#c9d3ff',700,24);
+ if(lastShot){const {f,mode,title}=lastShot;
+  add(title,34,'#fff',900,8);
+  add(mode===0?`${L('星座','Sign')} ${f.sr}${L('位','th')} / ${L('血液型','Blood')} ${f.br}${L('位','th')}   ${L('総合','Total')} ${f.score}${L('点',' pts')}`:`${f.rank}${L('位','th')}`,mode===0?26:60,'#ffd54a',900,14);
+  add(`${L('恋愛運','Love')} ${S(f.love)}   ${L('仕事運','Work')} ${S(f.work)}   ${L('金運','Money')} ${S(f.money)}`,22,'#fff',700,14);
+  add('§'+L(...f.msg)+(mode!==1?' '+L(...f.bmsg):''),24,'#fff',600,14);
+  add(`${L('ラッキーカラー','Lucky color')}: ${L(...f.color)}`,22,'#ff9ccc',700,4);add(`${L('ラッキーアイテム','Lucky item')}: ${L(...f.item)}`,22,'#ff9ccc',700,4);
+  add('§💡 '+L(...f.adv),22,'#c9d3ff',700,26);
+  if(mode===2){add(L('今日の血液型ランキング','Today’s blood type ranking'),26,'#ffd54a',900,8);bloodOrder.forEach((b,i)=>add(`${i+1}${L('位','.')}  ${BLOODS[b]}${L('型',' type')}`,24,b===lastShot.bi?'#ff9ccc':'#fff',700,4))}
+ }
+ add(L('今日の12星座ランキング','Today’s 12-sign ranking'),26,'#ffd54a',900,8);
+ signOrder.forEach((s,i)=>add(`${i+1}${L('位','.')}  ${SIGNS[s].s} ${L(SIGNS[s].ja,SIGNS[s].en)}`,24,lastShot&&lastShot.mode!==2&&s===lastShot.si?'#ff9ccc':'#fff',700,4));
+ add('MIRATERIA  Instagram: @mirateria.project',20,'#8f9bd6',700,0);
+ // measure
+ let H=P;const rows=[];
+ for(const l of lines){c.font=font(l.s,l.w);const wrap=l.t.startsWith('§');const txts=wrap?wrapText(c,l.t.slice(1),W-P*2):[l.t];
+  txts.forEach(t=>{rows.push({...l,t,y:H+l.s});H+=l.s*1.45});H+=l.gap}
+ H+=P;cv.width=W;cv.height=H;
+ const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b2f86');g.addColorStop(1,'#021040');c.fillStyle=g;c.fillRect(0,0,W,H);
+ for(let k=0;k<120;k++){const r=rng('shot'+k);c.fillStyle=`rgba(255,255,255,${.2+r()*.5})`;c.beginPath();c.arc(r()*W,r()*H,r()*1.8,0,7);c.fill()}
+ rows.forEach(r=>{c.font=font(r.s,r.w);c.fillStyle=r.col;c.fillText(r.t,P,r.y)});
+ return cv;
+}
+$('saveBtn').onclick=()=>{
+ const cv=makeShot();const url=cv.toDataURL('image/png');$('shotImg').src=url;open_('mShot');
+ $('shareBtn').onclick=()=>{cv.toBlob(async b=>{const file=new File([b],'seiza.png',{type:'image/png'});
+  if(DL){try{await DL.save({filename:'seiza.png',data:b})}catch(e){}return}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){return}
+  const a=document.createElement('a');a.href=url;a.download='seiza.png';a.click()})};
+};
+
+/* ---------- Claude artifact only: ZIP / image download ---------- */
+let DL=null;
+(async()=>{try{if(window.claude&&claude.use){DL=await claude.use('downloads');if(DL)$('zipBtn').style.display='block'}}catch(e){}})();
+$('zipBtn').onclick=async()=>{const b=$('zipBtn'),t=b.textContent;
+ try{b.textContent=L('準備中…','Preparing…');const z=await makeZip();b.textContent=t;await DL.save({filename:'seiza.zip',data:z})}
+ catch(e){b.textContent=t;if(e&&e.code&&e.code!=='declined')alertBox(L('ダウンロードできませんでした','Could not download')+' ('+e.code+')')}};
+const ZIP_FILES=['index.html','seiza.html','sw.js','manifest.json','icon-180.png','icon-192.png','icon-512.png','logo.jpg','home-guide.jpg',...VIDS.map(n=>'v_'+n+'.mp4')];
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function makeZip(){ // store-only zip built from this page's own files
+ const parts=[],cen=[];let off=0;const enc=new TextEncoder();
+ for(const f of ZIP_FILES){const u=new Uint8Array(await (await fetch(f,{cache:'no-store'})).arrayBuffer()),nm=enc.encode(f),c=crc32(u);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,c,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nm.length,true);
+  parts.push(h.buffer,nm,u);
+  const d=new DataView(new ArrayBuffer(46));d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint32(16,c,true);d.setUint32(20,u.length,true);d.setUint32(24,u.length,true);d.setUint16(28,nm.length,true);d.setUint32(42,off,true);
+  cen.push(d.buffer,nm);off+=30+nm.length+u.length}
+ const csz=cen.reduce((a,x)=>a+(x.byteLength),0),e=new DataView(new ArrayBuffer(22));
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,ZIP_FILES.length,true);e.setUint16(10,ZIP_FILES.length,true);e.setUint32(12,csz,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,e.buffer]);
+}
+function alertBox(m){$('tShot').textContent=m;$('shotImg').removeAttribute('src');open_('mShot')}
+
+/* ---------- modals ---------- */
+function open_(id){$(id).classList.add('on')}
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close'))m.classList.remove('on')}));
+$('homeBtn').onclick=()=>open_('mHome');
+$('mFirst').addEventListener('click',()=>{try{localStorage.setItem('seiza_notice','1')}catch(e){}});
+
+/* ---------- star sky ---------- */
+(function(){const cv=$('sky'),c=cv.getContext('2d');let st=[];
+ function rs(){cv.width=innerWidth;cv.height=innerHeight;st=[...Array(90)].map(()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.6+.3,p:Math.random()*6}))}
+ rs();addEventListener('resize',rs);
+ (function f(t){c.clearRect(0,0,cv.width,cv.height);st.forEach(s=>{c.globalAlpha=.35+.65*Math.abs(Math.sin(t/900+s.p));c.fillStyle='#fff';c.beginPath();c.arc(s.x,s.y,s.r,0,7);c.fill()});requestAnimationFrame(f)})(0)})();
+
+/* ---------- init ---------- */
+applyLang();buildSetup();renderToday(-1);
+try{if(!localStorage.getItem('seiza_notice'))open_('mFirst')}catch(e){}
+
+/* ---------- offline + auto update ---------- */
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('sw.js').then(r=>{r.update();setInterval(()=>r.update(),60*60*1000)}).catch(()=>{});
+ const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtrl&&!reloaded&&!running){reloaded=true;location.reload()}});
+}
+</script>
+</body>
+</html>
