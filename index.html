@@ -1,4 +1,3 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -110,7 +109,7 @@ h1{margin:8px 0 2px;text-align:center;font-size:26px;letter-spacing:1px;color:va
 .op.hide{opacity:0;pointer-events:none}
 .op h2{margin:0;font-size:32px;color:var(--gold);text-align:center;text-shadow:0 0 14px rgba(255,213,74,.7),0 3px 0 #b07a00;animation:opT 1s ease-out both}
 .op .pic{width:min(78vw,340px);aspect-ratio:480/650;border-radius:26px;overflow:hidden;border:4px solid var(--gold);box-shadow:0 0 30px rgba(255,213,74,.45);animation:opF 3s ease-in-out infinite}
-.op .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.op .pic video{width:100%;height:100%;object-fit:cover;object-position:center 80%;display:block}
 .op .tap{font-size:26px;padding:16px 40px;background:linear-gradient(180deg,#ff9ccc,#ff5ea8);color:#fff;box-shadow:0 6px 0 #b8306e;animation:opP 1.2s ease-in-out infinite}
 .op .tap:active{box-shadow:0 0 0 #b8306e}
 .op .snd{color:var(--sub);font-size:14px;text-align:center}
@@ -124,7 +123,7 @@ h1{margin:8px 0 2px;text-align:center;font-size:26px;letter-spacing:1px;color:va
 <canvas id="sky"></canvas>
 <div class="op" id="op">
   <h2 id="opTitle">しーちゃんの星座占い</h2>
-  <div class="pic"><img src="opening.jpg" alt=""></div>
+  <div class="pic"><video id="opVid" muted playsinline webkit-playsinline autoplay loop preload="auto" poster="opening.jpg"></video></div>
   <button class="btn tap" id="opBtn">はじめる ▶</button>
   <div class="snd" id="opSnd">🔊 音が出ます</div>
 </div><div id="sflash"></div>
@@ -195,7 +194,7 @@ h1{margin:8px 0 2px;text-align:center;font-size:26px;letter-spacing:1px;color:va
 </div></div>
 
 <script>
-const VERSION='1.3.0';
+const VERSION='1.5.1';
 const LANG=(navigator.language||'ja').toLowerCase().startsWith('ja')?'ja':'en';
 const L=(ja,en)=>LANG==='ja'?ja:en;
 
@@ -375,7 +374,7 @@ function upd(){
 }
 
 /* ---------- videos (blob preload for offline & iOS) ---------- */
-const VIDS=['scope','smoke','tube','jaan',...[...Array(12)].map((_,i)=>'s'+String(i+1).padStart(2,'0'))];
+const VIDS=['open','scope','smoke','tube','jaan',...[...Array(12)].map((_,i)=>'s'+String(i+1).padStart(2,'0'))];
 const blobs={};
 function loadVid(n){if(blobs[n])return blobs[n];blobs[n]=fetch('v_'+n+'.mp4').then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(()=>'v_'+n+'.mp4');return blobs[n]}
 VIDS.forEach(loadVid);
@@ -441,7 +440,7 @@ async function start(){
  $('stage').scrollIntoView({behavior:'smooth',block:'start'});
  const nm=L(SIGNS[si].ja,SIGNS[si].en);
  if(mode!==2){
-  bubble('');await play('scope',0.58,L('見えた！','I see it!'),sSee);await showScope(si);
+  bubble('');await play('scope',0.48,L('見えた！','I see it!'),sSee);await showScope(si);
   bubble(L('ドロン！','Poof!'));sPoof();await play('smoke');await flash();
   bubble(L(nm+'に変身！','Now I’m '+nm+'!'));sChange();showBadge(si);await play('s'+String(si+1).padStart(2,'0'));
  }
@@ -565,10 +564,25 @@ $('mFirst').addEventListener('click',()=>{try{localStorage.setItem('seiza_notice
  (function f(t){c.clearRect(0,0,cv.width,cv.height);st.forEach(s=>{c.globalAlpha=.35+.65*Math.abs(Math.sin(t/900+s.p));c.fillStyle='#fff';c.beginPath();c.arc(s.x,s.y,s.r,0,7);c.fill()});requestAnimationFrame(f)})(0)})();
 
 /* ---------- opening ---------- */
+loadVid('open').then(u=>{const v=$('opVid');v.src=u;const p=v.play();if(p&&p.catch)p.catch(()=>{})});
 $('opTitle').textContent=L('しーちゃんの星座占い','Shi-chan’s Horoscope');
 $('opBtn').textContent=L('はじめる ▶','Start ▶');$('opSnd').textContent=L('🔊 音が出ます','🔊 Sound on');
-$('opBtn').onclick=()=>{unlockAC();setTimeout(sOpen,80);$('op').classList.add('hide');setTimeout(()=>$('op').style.display='none',550);
- try{if(!localStorage.getItem('seiza_notice'))setTimeout(()=>open_('mFirst'),500)}catch(e){}};
+// opening sounds (only after the tap: phones block sound before it)
+function sWhoosh(){try{if(!AC)return;const t=AC.currentTime,fl=noise(t,1.1,900,2.5,.55);fl.frequency.setValueAtTime(700,t);fl.frequency.exponentialRampToValueAtTime(5200,t+.9)}catch(e){}}
+function sPop(){try{if(!AC)return;const t=AC.currentTime;const o=tone(220,t,.18,.16,'sine');o.frequency.exponentialRampToValueAtTime(1100,t+.12);
+ const b=tone(330,t+.12,.5,.1,'triangle');b.frequency.setValueAtTime(330,t+.12);b.frequency.exponentialRampToValueAtTime(520,t+.22);b.frequency.exponentialRampToValueAtTime(260,t+.45);noise(t,.12,2500,1.2,.25)}catch(e){}}
+function sTwinkle(){try{if(!AC)return;const t=AC.currentTime;[2093,2637,3136,2349,2794,3520,2637,3136].forEach((f,i)=>tone(f,t+i*.11+Math.random()*.03,.35,.05,'sine'))}catch(e){}}
+let opDone=false;
+function opClose(){if(opDone)return;opDone=true;const v=$('opVid');v.ontimeupdate=null;v.onended=null;
+ $('op').classList.add('hide');setTimeout(()=>{$('op').style.display='none';v.pause()},550);
+ try{if(!localStorage.getItem('seiza_notice'))setTimeout(()=>open_('mFirst'),500)}catch(e){}}
+$('opBtn').onclick=e=>{e.stopPropagation();unlockAC();
+ const v=$('opVid'),b=$('opBtn');b.style.visibility='hidden';$('opSnd').textContent=L('タップでスキップ','Tap to skip');
+ v.loop=false;v.currentTime=0;const p=v.play();if(p&&p.catch)p.catch(()=>{});
+ const cues=[[.35,sWhoosh],[1.25,sSee],[1.95,sPop],[2.9,sTwinkle]];let k=0;
+ v.ontimeupdate=()=>{while(k<cues.length&&v.currentTime>=cues[k][0]){cues[k][1]();k++}};
+ v.onended=()=>{sOpen();setTimeout(opClose,900)};setTimeout(opClose,9000);
+ setTimeout(()=>$('op').addEventListener('click',opClose),300)};
 
 /* ---------- init ---------- */
 applyLang();buildSetup();renderToday(-1);
@@ -581,5 +595,3 @@ if('serviceWorker' in navigator){
 </script>
 </body>
 </html>
-
-</body></html>
